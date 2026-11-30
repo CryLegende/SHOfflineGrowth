@@ -1,0 +1,29 @@
+name: SHOfflineGrowth
+version: '${project.version}'
+main: org.Cry_Legende.sHOfflineGrowth.SHOfflineGrowth
+api-version: '1.21'
+author: Cry_Legende
+description: "Les plantes et les bébés animaux continuent de pousser quand leur île est déchargée : le temps passé est rattrapé au retour."
+
+commands:
+  shofflinegrowth:
+    description: Administration de la pousse hors chargement.
+    usage: /<command> status | chunk | reload
+
+permissions:
+  shofflinegrowth.admin:
+    description: Toute l'administration.
+    default: op
+    children:
+      shofflinegrowth.admin.status: true
+      shofflinegrowth.admin.chunk: true
+      shofflinegrowth.admin.reload: true
+  shofflinegrowth.admin.status:
+    description: Voir le rattrapage en cours, ce qui a poussé depuis le démarrage et le temps de calcul.
+    default: op
+  shofflinegrowth.admin.chunk:
+    description: Voir les plantes du chunk où l'on se trouve et s'il est suivi.
+    default: op
+  shofflinegrowth.admin.reload:
+    description: Recharger config.yml et messages.yml.
+    default: op

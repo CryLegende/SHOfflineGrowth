@@ -1,0 +1,28 @@
+# Messages de SHOfflineGrowth. Codes & et &#rrggbb, {nom} = valeur insérée. Un message vide n'est pas envoyé.
+# Une clé absente garde le texte d'origine du plugin.
+
+usage: "&7&l« &c&lSH &8&l» &7Utilisation &c{usage}"
+joueur-seulement: "&7&l« &c&lSH &8&l» &7Cette commande se lance en jeu, depuis le chunk à regarder."
+
+status:
+  titre: "&7&l« &a&lSH &8&l» &aPousse hors chargement"
+  attente: "&8 • &a{chunks} &7chunk(s) en attente, dont &a{analyse} &7en recherche de plantes et &a{differes} &7qui attendent que les chunks autour soient chargés"
+  depuis: "&8 • &a{chunks} &7chunk(s) rattrapé(s) depuis le démarrage &8» &a{cultures} &7cultures, &a{colonnes} &7cannes ou cactus, &a{bambous} &7bambous, &a{lianes} &7lianes, &a{tiges} &7tiges, &a{fruits} &7fruits, &a{arbres} &7arbres"
+  animaux: "&8 • &a{animaux} &7animal(aux) rattrapé(s), dont &a{laines} &7laine(s) repoussée(s)"
+  temps: "&8 • &a{moyenne} ms &7de calcul par tick actif en moyenne, &a{pire} ms &7au pire tick &8({ticks} ticks actifs)"
+  reprise: "&8 • &a{reste} &7chunk(s) de la reprise pas encore revus"
+  mondes: "&8 • &7Pousse active dans &a{mondes}"
+
+chunk:
+  monde-inactif: "&7&l« &6SH &8&l» &7Le monde &6{monde} &7n'est pas dans la liste mondes de config.yml, rien n'y pousse hors chargement."
+  suivi: "&7&l« &a&lSH &8&l» &7Chunk &a{x} {z} &8({monde}) &7suivi, son heure de départ sera notée au déchargement."
+  pas-suivi: "&7&l« &6SH &8&l» &7Chunk &6{x} {z} &8({monde}) &7pas suivi, il le sera dès qu'une plante y est posée."
+  vide: "&8 • &7Aucune plante de la liste dans ce chunk."
+  total: "&8 • &a{plantes} &7plante(s), dont &a{a-faire} &7qui peuvent encore pousser"
+  ligne: "&8 • &f{plante} &8» &7{nombre}, &a{a-faire} &7à pousser"
+  en-cours: "&8 • &7Un rattrapage est en cours dans ce chunk."
+
+reload:
+  ok: "&7&l« &a&lSH &8&l» &7SHOfflineGrowth rechargé, &a{plantes} &7plante(s) et &a{animaux} &7animal(aux) réglés."
+  erreur: "&7&l« &c&lSH &8&l» &7Rechargement annulé, les réglages déjà chargés restent actifs &8» &c{erreur}"
+  avertissements: "&7&l« &6SH &8&l» &6{nombre} &7réglage(s) ignoré(s), le détail est dans la console."

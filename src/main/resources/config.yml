@@ -1,0 +1,180 @@
+# ======================================================================== #
+# SHOfflineGrowth
+#
+# Plugin : les plantes et les bébés animaux continuent de pousser quand leur chunk est déchargé (plus personne
+# autour de l'île). Quand le chunk se recharge, le temps passé hors chargement est rattrapé d'un coup, selon les
+# durées réglées plus bas. Pendant qu'un joueur est là, tout pousse comme d'habitude dans le jeu.
+#
+# Commandes (racine d'administration, console comprise sauf chunk) :
+#   /shofflinegrowth status   Le rattrapage en cours, ce qui a poussé depuis le démarrage et le temps de calcul.
+#   /shofflinegrowth chunk    Les plantes du chunk où l'on se trouve, combien attendent de pousser, et si le chunk
+#                             est suivi.
+#   /shofflinegrowth reload   Recharge config.yml et messages.yml. Un fichier illisible ne change rien : le message
+#                             donne le fichier et l'erreur.
+#
+# Permissions (op par défaut) :
+#   shofflinegrowth.admin            Parent des trois permissions suivantes.
+#     shofflinegrowth.admin.status     /shofflinegrowth status
+#     shofflinegrowth.admin.chunk      /shofflinegrowth chunk
+#     shofflinegrowth.admin.reload     /shofflinegrowth reload
+#
+# Fonctionnement :
+#   - Un chunk est suivi dès qu'on y plante une graine, une pousse, une canne, une liane... (un villageois fermier
+#     compte aussi). Il reste suivi tant qu'il contient des plantes de la liste.
+#   - Quand un chunk suivi se décharge, l'heure est notée dans le chunk lui-même. Rien n'est gardé ailleurs : une île
+#     supprimée ou recréée repart de zéro toute seule.
+#   - Quand il se recharge, ses plantes sont cherchées hors du fil du serveur, puis poussent quelques-unes à chaque
+#     tick, sans dépasser rattrapage.temps-par-tick-ms. Un chunk attend pour pousser que les huit chunks autour de lui
+#     soient chargés (un arbre ou un fruit déborde chez le voisin), donc un chunk au bord de la vue d'un joueur pousse
+#     quand le joueur s'approche. S'il se décharge avant, son absence est gardée en entier.
+#   - Les animaux gardent l'heure de leur départ sur eux-mêmes : bébés, attente avant de se reproduire, laine des
+#     moutons tondus. Un animal bloqué dans son âge ou sans intelligence (PNJ, décoration) n'est jamais touché.
+#   - La pousse passe par les mêmes événements que dans le jeu : protections, réglages d'île (pousse des cultures,
+#     des arbres) et niveau d'île la voient comme une pousse normale.
+#   - Seul le temps passé compte : ni l'heure du jour, ni la lumière, ni l'eau.
+# ======================================================================== #
+
+# Mondes où les plantes et les animaux poussent hors chargement. Les autres mondes ne sont jamais touchés.
+mondes:
+  - SuperiorWorld
+
+rattrapage:
+  # Absence minimale d'un chunk ou d'un animal pour rattraper la pousse, en secondes. Un chunk qui se recharge
+  # aussitôt après s'être déchargé est laissé tel quel.
+  absence-minimum-secondes: 10
+  # Temps de calcul maximum par tick pour faire pousser les plantes rattrapées, en millisecondes. Une grosse ferme
+  # pousse alors en quelques ticks au lieu d'un seul.
+  temps-par-tick-ms: 2
+  # true : la pousse prévient les blocs voisins (observateurs et pistons des fermes automatiques), comme en jeu.
+  physique: true
+  # true : chaque pousse passe par les événements du serveur (protections, réglages et niveau d'île).
+  evenements: true
+
+# Minutes pour qu'une plante pousse entièrement hors chargement. -1 : elle ne pousse pas hors chargement.
+# Une plante absente de la liste ne pousse pas non plus. Plantes possibles (nom du bloc) :
+#   Cultures     WHEAT, CARROTS, POTATOES, BEETROOTS, NETHER_WART, COCOA, SWEET_BERRY_BUSH, TORCHFLOWER_CROP,
+#                PITCHER_CROP. Durée du premier au dernier stade (la fleur-torche s'ouvre au bout de la durée).
+#   Colonnes     SUGAR_CANE, CACTUS. Durée pour monter jusqu'à colonnes.hauteur-max blocs. Un cactus ne monte pas
+#                si un bloc touche la case du dessus, comme en jeu.
+#   Bambou       BAMBOO. Durée pour monter jusqu'à bambou.hauteur-max blocs.
+#   Lianes       KELP, WEEPING_VINES, TWISTING_VINES, CAVE_VINES. Durée pour avancer de 25 blocs ; une liane
+#                s'arrête plus tôt quand son âge de pose est déjà avancé, comme en jeu.
+#   Tiges        MELON_STEM, PUMPKIN_STEM. Durée pour que la tige mûrisse ; le fruit pousse ensuite (tiges).
+#   Pousses      OAK_SAPLING, SPRUCE_SAPLING, BIRCH_SAPLING, JUNGLE_SAPLING, ACACIA_SAPLING, DARK_OAK_SAPLING,
+#                CHERRY_SAPLING, PALE_OAK_SAPLING, MANGROVE_PROPAGULE. Durée jusqu'à l'arbre (arbres). Les
+#                propagules suspendues sous les feuilles de palétuvier ne sont pas des pousses.
+plantes:
+  WHEAT: 15
+  CARROTS: 15
+  POTATOES: 15
+  BEETROOTS: 10
+  NETHER_WART: 15
+  COCOA: 5
+  SWEET_BERRY_BUSH: 20
+  TORCHFLOWER_CROP: 20
+  PITCHER_CROP: 20
+  SUGAR_CANE: 36
+  CACTUS: -1
+  BAMBOO: 45
+  KELP: -1
+  WEEPING_VINES: 22
+  TWISTING_VINES: 22
+  CAVE_VINES: 22
+  MELON_STEM: 40
+  PUMPKIN_STEM: 40
+  OAK_SAPLING: 10
+  SPRUCE_SAPLING: 10
+  BIRCH_SAPLING: 10
+  JUNGLE_SAPLING: 10
+  ACACIA_SAPLING: 10
+  DARK_OAK_SAPLING: 10
+  CHERRY_SAPLING: 15
+  PALE_OAK_SAPLING: 10
+  MANGROVE_PROPAGULE: 15
+
+colonnes:
+  # Hauteur maximale d'une canne à sucre ou d'un cactus, base comprise, en blocs.
+  hauteur-max: 3
+
+bambou:
+  # Hauteur maximale d'un bambou, base comprise, en blocs.
+  hauteur-max: 14
+
+tiges:
+  # Temps pour qu'un fruit pousse à côté d'une tige mûre, en pourcentage de la durée de la tige. Avec 40 minutes et
+  # 25 %, le fruit vient 10 minutes après que la tige a fini de mûrir.
+  fruit-pourcentage: 25
+  # Blocs qui doivent se trouver sous la case vide du fruit (une des quatre cases autour de la tige).
+  sols-fruit:
+    - DIRT
+    - GRASS_BLOCK
+    - FARMLAND
+    - PODZOL
+    - COARSE_DIRT
+
+# Arbre donné par chaque pousse. arbre : une pousse seule. arbre-2x2 : quatre pousses pareilles en carré, essayé en
+# premier. Sans arbre possible (place manquante), la pousse reste au deuxième stade et réessaie au rattrapage
+# suivant. Types d'arbres possibles :
+#   TREE, BIG_TREE, BIRCH, TALL_BIRCH, REDWOOD, TALL_REDWOOD, MEGA_REDWOOD, MEGA_PINE, JUNGLE, SMALL_JUNGLE,
+#   JUNGLE_BUSH, COCOA_TREE, ACACIA, DARK_OAK, SWAMP, CHERRY, MANGROVE, TALL_MANGROVE, PALE_OAK, PALE_OAK_CREAKING,
+#   AZALEA, POPLAR.
+arbres:
+  OAK_SAPLING:
+    arbre: TREE
+  SPRUCE_SAPLING:
+    arbre: REDWOOD
+    arbre-2x2: MEGA_REDWOOD
+  BIRCH_SAPLING:
+    arbre: BIRCH
+  JUNGLE_SAPLING:
+    arbre: SMALL_JUNGLE
+    arbre-2x2: JUNGLE
+  ACACIA_SAPLING:
+    arbre: ACACIA
+  DARK_OAK_SAPLING:
+    arbre-2x2: DARK_OAK
+  CHERRY_SAPLING:
+    arbre: CHERRY
+  PALE_OAK_SAPLING:
+    arbre-2x2: PALE_OAK
+  MANGROVE_PROPAGULE:
+    arbre: MANGROVE
+
+animaux:
+  # Minutes pour qu'un bébé devienne adulte hors chargement (nom de l'entité). -1 ou absent : il ne grandit pas
+  # hors chargement. Un têtard (TADPOLE) devient grenouille au bout de la durée.
+  bebes:
+    CHICKEN: 20
+    PIG: 20
+    COW: 20
+    SHEEP: 20
+    MOOSHROOM: 20
+    RABBIT: 20
+    WOLF: 20
+    OCELOT: 20
+    HORSE: 20
+    VILLAGER: 20
+    POLAR_BEAR: 20
+    MULE: 20
+    DONKEY: 20
+    LLAMA: 20
+    TURTLE: 20
+    TRADER_LLAMA: 20
+    FOX: 20
+    CAT: 20
+    BEE: 20
+    PANDA: 20
+    STRIDER: 20
+    GOAT: 20
+    AXOLOTL: 20
+    FROG: 20
+    TADPOLE: 20
+    SNIFFER: 40
+    CAMEL: 20
+    ARMADILLO: 20
+  # Minutes pour qu'un adulte de la liste bebes puisse de nouveau se reproduire. -1 : l'attente ne passe pas hors
+  # chargement.
+  reproduction-minutes: 5
+  # Minutes pour que la laine d'un mouton tondu repousse. Moins longtemps absent, la laine a une chance de
+  # repousser d'autant plus grande que l'absence s'approche de cette durée. -1 : jamais hors chargement.
+  laine-minutes: 10
