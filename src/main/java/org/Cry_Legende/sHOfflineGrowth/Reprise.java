@@ -43,7 +43,7 @@ final class Reprise {
                 if (ligne.isEmpty() || ligne.startsWith("#")) {
                     continue;
                 }
-                String[] p = ligne.split("\\s+");
+                String[] p = ligne.split(" ");
                 try {
                     if (p.length != 4) {
                         throw new NumberFormatException();
