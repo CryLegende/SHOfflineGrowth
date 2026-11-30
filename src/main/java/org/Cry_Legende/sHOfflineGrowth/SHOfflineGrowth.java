@@ -139,9 +139,13 @@ public final class SHOfflineGrowth extends JavaPlugin {
         return actif;
     }
 
-    /** Relit config.yml et messages.yml ; un fichier illisible lève une erreur et ne change rien. */
+    /**
+     * Relit config.yml et messages.yml ; un fichier illisible lève une erreur et ne change rien. Les fichiers du jar
+     * servent de valeurs par défaut : un réglage absent du fichier du serveur garde la valeur d'origine.
+     */
     Reglages charger() {
         YamlConfiguration config = lire("config.yml");
+        config.setDefaults(defauts("config.yml"));
         YamlConfiguration messages = lire("messages.yml");
         messages.setDefaults(defauts("messages.yml"));
         Reglages nouveaux = Reglages.lire(config);

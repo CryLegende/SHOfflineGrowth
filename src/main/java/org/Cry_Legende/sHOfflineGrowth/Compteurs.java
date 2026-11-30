@@ -22,6 +22,10 @@ final class Compteurs {
     final AtomicLong ticksActifs = new AtomicLong();
     final AtomicLong pireTickNs = new AtomicLong();
 
+    /** Recherche des plantes dans les copies de chunks, sur les fils à part. */
+    final LongAdder recherches = new LongAdder();
+    final LongAdder rechercheNs = new LongAdder();
+
     void tick(long ns) {
         tempsNs.addAndGet(ns);
         ticksActifs.incrementAndGet();

@@ -22,7 +22,8 @@ Quand plus personne n'est autour d'une île, ses chunks se déchargent et plus r
 - Rien n'est chargé au démarrage et aucune base n'est tenue à jour. Un chunk suivi porte deux petites valeurs dans ses propres données, un animal une seule. Une île supprimée ou recréée repart de zéro toute seule.
 - Les plantes d'un chunk rechargé sont cherchées hors du fil du serveur, puis poussent quelques-unes par tick, dans une limite de temps réglable. Une grosse ferme pousse en quelques ticks sans ralentir le serveur.
 - Compatible avec les mondes qui tournent sur plusieurs fils : la pousse se fait entre deux ticks de mondes, jamais en même temps qu'eux.
-- Un arbre ou un fruit qui déborde sur un chunk pas encore chargé attend ce chunk au lieu de le faire charger.
+- Un chunk attend que ses huit voisins soient chargés avant de pousser : un arbre ou un fruit qui déborde ne fait jamais charger un chunk de force, et un chunk au bord de la vue ne coûte rien tant qu'il ne peut pas pousser.
+- Les cultures à stades et les pousses d'arbre viennent des listes du jeu : celles d'une prochaine version se règlent dans `config.yml` sans changer le code.
 
 Utilisé sur : **Opale**.
 

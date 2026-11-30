@@ -53,7 +53,8 @@ rattrapage:
 # Minutes pour qu'une plante pousse entièrement hors chargement. -1 : elle ne pousse pas hors chargement.
 # Une plante absente de la liste ne pousse pas non plus. Plantes possibles (nom du bloc) :
 #   Cultures     WHEAT, CARROTS, POTATOES, BEETROOTS, NETHER_WART, COCOA, SWEET_BERRY_BUSH, TORCHFLOWER_CROP,
-#                PITCHER_CROP. Durée du premier au dernier stade (la fleur-torche s'ouvre au bout de la durée).
+#                PITCHER_CROP, et toute autre culture à stades de la liste « crops » du jeu. Durée du premier au
+#                dernier stade (la fleur-torche s'ouvre au bout de la durée).
 #   Colonnes     SUGAR_CANE, CACTUS. Durée pour monter jusqu'à colonnes.hauteur-max blocs. Un cactus ne monte pas
 #                si un bloc touche la case du dessus, comme en jeu.
 #   Bambou       BAMBOO. Durée pour monter jusqu'à bambou.hauteur-max blocs.
@@ -61,8 +62,9 @@ rattrapage:
 #                s'arrête plus tôt quand son âge de pose est déjà avancé, comme en jeu.
 #   Tiges        MELON_STEM, PUMPKIN_STEM. Durée pour que la tige mûrisse ; le fruit pousse ensuite (tiges).
 #   Pousses      OAK_SAPLING, SPRUCE_SAPLING, BIRCH_SAPLING, JUNGLE_SAPLING, ACACIA_SAPLING, DARK_OAK_SAPLING,
-#                CHERRY_SAPLING, PALE_OAK_SAPLING, MANGROVE_PROPAGULE. Durée jusqu'à l'arbre (arbres). Les
-#                propagules suspendues sous les feuilles de palétuvier ne sont pas des pousses.
+#                CHERRY_SAPLING, PALE_OAK_SAPLING, MANGROVE_PROPAGULE, et toute autre pousse à stades de la liste
+#                « saplings » du jeu. Durée jusqu'à l'arbre (arbres). Les propagules suspendues sous les feuilles
+#                de palétuvier ne sont pas des pousses.
 plantes:
   WHEAT: 15
   CARROTS: 15

@@ -62,8 +62,8 @@ final class Recherche {
                 for (int z = 0; z < 16; z++) {
                     for (int x = 0; x < 16; x++) {
                         Material m = s.getBlockType(x, y, z);
-                        Especes.Espece e = Especes.de(m);
-                        if (e == null || !r.active(e.cle())) {
+                        Especes.Espece e = r.espece(m);
+                        if (e == null) {
                             continue;
                         }
                         plantes++;

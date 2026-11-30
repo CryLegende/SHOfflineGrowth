@@ -100,6 +100,10 @@ final class Commande implements TabExecutor {
                 "moyenne", ms(ticks == 0 ? 0 : c.tempsNs.get() / ticks),
                 "pire", ms(c.pireTickNs.get()),
                 "ticks", String.valueOf(ticks));
+        long recherches = c.recherches.sum();
+        t.envoyer(a, "status.recherche",
+                "moyenne", ms(recherches == 0 ? 0 : c.rechercheNs.sum() / recherches),
+                "chunks", String.valueOf(recherches));
         int reste = plugin.reprise().restant();
         if (reste > 0) {
             t.envoyer(a, "status.reprise", "reste", String.valueOf(reste));

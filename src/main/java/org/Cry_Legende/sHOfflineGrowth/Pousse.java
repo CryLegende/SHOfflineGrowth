@@ -379,7 +379,7 @@ final class Pousse {
     private static BlockData corps(BlockData tete, Especes.Liane l) {
         BlockData c = l.corps().createBlockData();
         if (c instanceof CaveVinesPlant corps && tete instanceof CaveVinesPlant baies) {
-            corps.setBerries(baies.isBerries());
+            corps.setBerries(baies.hasBerries());
         }
         return c;
     }

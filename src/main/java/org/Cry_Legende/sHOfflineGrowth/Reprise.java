@@ -1,5 +1,8 @@
 package org.Cry_Legende.sHOfflineGrowth;
 
+import org.bukkit.World;
+
+import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -8,6 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
@@ -22,7 +26,11 @@ final class Reprise {
 
     private final Path fichier;
     private final Logger log;
+    private static final Map<Long, Long> AUCUN = Map.of();
+
     private final ConcurrentHashMap<String, ConcurrentHashMap<Long, Long>> parMonde = new ConcurrentHashMap<>();
+    /** Les lignes d'un monde, retrouvées une fois par monde : un chargement de chunk ne recopie pas le nom du monde. */
+    private final ConcurrentHashMap<UUID, Map<Long, Long>> parUid = new ConcurrentHashMap<>();
     private final AtomicInteger restant = new AtomicInteger();
     private volatile boolean modifiee;
 
@@ -37,8 +45,9 @@ final class Reprise {
         }
         int lues = 0;
         int ignorees = 0;
-        try {
-            for (String ligne : Files.readAllLines(fichier, StandardCharsets.UTF_8)) {
+        try (BufferedReader lecteur = Files.newBufferedReader(fichier, StandardCharsets.UTF_8)) {
+            String ligne;
+            while ((ligne = lecteur.readLine()) != null) {
                 ligne = ligne.strip();
                 if (ligne.isEmpty() || ligne.startsWith("#")) {
                     continue;
@@ -71,12 +80,30 @@ final class Reprise {
     }
 
     /** Fil du monde : l'heure de départ du chunk s'il est dans la reprise (et l'en retire), sinon null. */
-    Long prendre(String monde, int x, int z) {
+    Long prendre(World monde, int x, int z) {
         if (restant.get() == 0) {
             return null;
         }
-        Map<Long, Long> m = parMonde.get(monde.toLowerCase(Locale.ROOT));
+        Map<Long, Long> m = parUid.get(monde.getUID());
         if (m == null) {
+            m = lignes(monde.getName());
+            parUid.put(monde.getUID(), m);
+        }
+        return retirer(m, x, z);
+    }
+
+    /** Pareil, par le nom du monde. */
+    Long prendre(String monde, int x, int z) {
+        return restant.get() == 0 ? null : retirer(lignes(monde), x, z);
+    }
+
+    private Map<Long, Long> lignes(String monde) {
+        Map<Long, Long> m = parMonde.get(monde.toLowerCase(Locale.ROOT));
+        return m == null ? AUCUN : m;
+    }
+
+    private Long retirer(Map<Long, Long> m, int x, int z) {
+        if (m.isEmpty()) {
             return null;
         }
         Long heure = m.remove(Rattrapage.cle(x, z));

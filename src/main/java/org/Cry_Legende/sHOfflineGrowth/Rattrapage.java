@@ -22,10 +22,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 
 /**
- * Les chunks à rattraper. Un chunk rechargé après une absence est copié par le fil de son monde, ses plantes sont
- * cherchées dans la copie par deux fils à part, puis la tâche du fil du serveur les fait pousser, quelques-unes par
- * tick dans la limite de temps réglée. Les ticks des mondes et cette tâche ne tournent jamais en même temps : la pousse
- * ne croise aucun fil de région.
+ * Les chunks à rattraper. Un chunk rechargé après une absence est noté par le fil de son monde ; la tâche du fil du
+ * serveur le copie quand ses voisins sont chargés, ses plantes sont cherchées dans la copie par deux fils à part, puis
+ * la tâche les fait pousser, quelques-unes par tick dans la limite de temps réglée. Les ticks des mondes et cette tâche
+ * ne tournent jamais en même temps : copie et pousse ne croisent aucun fil de région.
  * <p>
  * Un chunk ne pousse que quand ses huit voisins sont chargés : une pousse prévient les blocs d'à côté et un arbre
  * déborde, ce qui sinon ferait charger les voisins de force (cas des chunks au bord de la vue d'un joueur). Il attend
@@ -75,6 +75,9 @@ final class Rattrapage implements Runnable {
     private final ExecutorService recherche;
     private final ConcurrentHashMap<UUID, ConcurrentHashMap<Long, Travail>> enCours = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Set<Long>> aMarquer = new ConcurrentHashMap<>();
+    /** Chunks rechargés, à copier quand leurs voisins sont chargés. */
+    private final ConcurrentLinkedQueue<Travail> nouveaux = new ConcurrentLinkedQueue<>();
+    /** Chunks dont la recherche est finie, prêts à pousser. */
     private final ConcurrentLinkedQueue<Travail> prets = new ConcurrentLinkedQueue<>();
     private final AtomicInteger enRecherche = new AtomicInteger();
     // Fil du serveur seulement
@@ -88,13 +91,11 @@ final class Rattrapage implements Runnable {
         this.plugin = plugin;
         this.pousse = pousse;
         this.compteurs = compteurs;
-        AtomicInteger numero = new AtomicInteger();
-        this.recherche = Executors.newFixedThreadPool(2, r -> {
-            Thread t = new Thread(r, "SHOfflineGrowth-recherche-" + numero.incrementAndGet());
-            t.setDaemon(true);
-            t.setPriority(Thread.NORM_PRIORITY - 1);
-            return t;
-        });
+        this.recherche = Executors.newFixedThreadPool(2, Thread.ofPlatform()
+                .name("SHOfflineGrowth-recherche-", 1)
+                .daemon(true)
+                .priority(Thread.NORM_PRIORITY - 1)
+                .factory());
     }
 
     static long cle(int cx, int cz) {
@@ -112,30 +113,45 @@ final class Rattrapage implements Runnable {
         recherche.shutdownNow();
     }
 
-    /** Fil du monde du chunk, au chargement : copie le chunk et lance la recherche de ses plantes. */
-    void lancer(Chunk chunk, long ecoule, Reglages r) {
+    /**
+     * Fil du monde du chunk, au chargement : note le chunk à rattraper. Rien d'autre n'est fait ici : la copie du chunk
+     * attend que ses voisins soient chargés, pour ne rien copier ni chercher dans un chunk au bord de la vue qui se
+     * déchargerait avant de pouvoir pousser.
+     */
+    void lancer(Chunk chunk, long ecoule) {
         World w = chunk.getWorld();
         Travail t = new Travail(w, chunk.getX(), chunk.getZ(), ecoule);
-        ConcurrentHashMap<Long, Travail> m = enCours.computeIfAbsent(w.getUID(), k -> new ConcurrentHashMap<>());
-        Travail ancien = m.put(t.cle, t);
+        Travail ancien = enCours.computeIfAbsent(w.getUID(), k -> new ConcurrentHashMap<>()).put(t.cle, t);
         if (ancien != null) {
             ancien.annule = true;
         }
-        ChunkSnapshot copie = chunk.getChunkSnapshot(false, false, false, false);
+        nouveaux.add(t);
+    }
+
+    /** Fil du serveur : copie le chunk (ses voisins sont chargés) et lance la recherche de ses plantes. */
+    private void chercher(Travail t, Reglages r) {
+        World w = t.monde;
+        ChunkSnapshot copie = w.getChunkAt(t.cx, t.cz).getChunkSnapshot(false, false, false, false);
         int minY = w.getMinHeight();
         int maxY = w.getMaxHeight();
+        Map<Long, Travail> m = enCours.get(w.getUID());
         enRecherche.incrementAndGet();
         try {
             recherche.execute(() -> {
                 try {
+                    long debut = System.nanoTime();
                     Recherche.Trouvailles tr = Recherche.chercher(copie, minY, maxY, r, false);
+                    compteurs.rechercheNs.add(System.nanoTime() - debut);
+                    compteurs.recherches.increment();
                     t.plantes = tr.plantes();
                     t.candidats = tr.candidats();
                     if (!t.annule) {
                         prets.add(t);
                     }
                 } catch (Throwable e) {
-                    m.remove(t.cle, t);
+                    if (m != null) {
+                        m.remove(t.cle, t);
+                    }
                     plugin.getLogger().log(Level.WARNING, "Recherche des plantes du chunk " + t.cx + " " + t.cz
                             + " de " + w.getName() + " impossible", e);
                 } finally {
@@ -143,7 +159,9 @@ final class Rattrapage implements Runnable {
                 }
             });
         } catch (RejectedExecutionException e) {
-            m.remove(t.cle, t);
+            if (m != null) {
+                m.remove(t.cle, t);
+            }
             enRecherche.decrementAndGet();
         }
     }
@@ -220,18 +238,34 @@ final class Rattrapage implements Runnable {
             poserMarques();
         }
         Travail prochain = enAttente.peekFirst();
-        if (courant == null && prets.isEmpty() && (prochain == null || prochain.prochainEssai > tick)) {
+        if (courant == null && prets.isEmpty() && nouveaux.isEmpty()
+                && (prochain == null || prochain.prochainEssai > tick)) {
             return;
         }
         Reglages r = plugin.reglages();
         long debut = System.nanoTime();
         long limite = debut + r.tempsParTickNs();
+        // Les chunks qui attendaient leurs voisins repassent à leur tour (sans nouvelle copie s'ils sont déjà cherchés).
         while ((prochain = enAttente.peekFirst()) != null && prochain.prochainEssai <= tick) {
             enAttente.pollFirst();
             if (!prochain.annule) {
-                prets.add(prochain);
+                (prochain.candidats != null ? prets : nouveaux).add(prochain);
             }
         }
+        // Copie des chunks dont les voisins sont chargés, sur la moitié du temps au plus : la pousse continue à côté.
+        long limiteCopies = debut + r.tempsParTickNs() / 2;
+        Travail n;
+        while (System.nanoTime() < limiteCopies && (n = nouveaux.poll()) != null) {
+            if (n.annule || !n.monde.isChunkLoaded(n.cx, n.cz)) {
+                continue;
+            }
+            if (voisinsCharges(n)) {
+                chercher(n, r);
+            } else {
+                attendre(n);
+            }
+        }
+        // Pousse des chunks cherchés.
         while (System.nanoTime() < limite) {
             Travail t = courant != null ? courant : prets.poll();
             if (t == null) {
@@ -242,8 +276,7 @@ final class Rattrapage implements Runnable {
                 continue;
             }
             if (!voisinsCharges(t)) {
-                t.prochainEssai = tick + ESSAI_TICKS;
-                enAttente.addLast(t);
+                attendre(t);
                 continue;
             }
             if (!traiter(t, limite, r)) {
@@ -253,6 +286,11 @@ final class Rattrapage implements Runnable {
             finir(t);
         }
         compteurs.tick(System.nanoTime() - debut);
+    }
+
+    private void attendre(Travail t) {
+        t.prochainEssai = tick + ESSAI_TICKS;
+        enAttente.addLast(t);
     }
 
     private static boolean voisinsCharges(Travail t) {
@@ -301,7 +339,7 @@ final class Rattrapage implements Runnable {
         }
         PersistentDataContainer pdc = t.monde.getChunkAt(t.cx, t.cz).getPersistentDataContainer();
         if (t.plantes > 0 || t.ajoutee) {
-            pdc.set(plugin.cles().plantes(), PersistentDataType.BYTE, (byte) 1);
+            pdc.set(plugin.cles().plantes(), PersistentDataType.BOOLEAN, true);
         } else {
             pdc.remove(plugin.cles().plantes());
         }
@@ -321,7 +359,7 @@ final class Rattrapage implements Runnable {
                 if (w != null && w.isChunkLoaded(cx, cz)) {
                     PersistentDataContainer pdc = w.getChunkAt(cx, cz).getPersistentDataContainer();
                     if (!pdc.has(plugin.cles().plantes())) {
-                        pdc.set(plugin.cles().plantes(), PersistentDataType.BYTE, (byte) 1);
+                        pdc.set(plugin.cles().plantes(), PersistentDataType.BOOLEAN, true);
                     }
                 }
             }

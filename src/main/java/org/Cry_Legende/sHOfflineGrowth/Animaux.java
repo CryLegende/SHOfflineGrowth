@@ -86,6 +86,10 @@ final class Animaux implements Listener {
     }
 
     void rattraper(Entity en, long maintenant, Reglages r) {
+        // Objets au sol, présentoirs, cadres : jamais d'heure de départ, inutile de lire leurs données.
+        if (!(en instanceof LivingEntity vivant)) {
+            return;
+        }
         PersistentDataContainer pdc = en.getPersistentDataContainer();
         Long depart = pdc.get(plugin.cles().decharge(), PersistentDataType.LONG);
         if (depart == null) {
@@ -93,7 +97,7 @@ final class Animaux implements Listener {
         }
         pdc.remove(plugin.cles().decharge());
         long ecoule = maintenant - depart;
-        if (ecoule < r.absenceMs() || !(en instanceof LivingEntity vivant) || !vivant.hasAI()) {
+        if (ecoule < r.absenceMs() || !vivant.hasAI()) {
             return;
         }
         double minutes = (ecoule / 1000L) / 60.0;

@@ -10,6 +10,7 @@ status:
   depuis: "&8 • &a{chunks} &7chunk(s) rattrapé(s) depuis le démarrage &8» &a{cultures} &7cultures, &a{colonnes} &7cannes ou cactus, &a{bambous} &7bambous, &a{lianes} &7lianes, &a{tiges} &7tiges, &a{fruits} &7fruits, &a{arbres} &7arbres"
   animaux: "&8 • &a{animaux} &7animal(aux) rattrapé(s), dont &a{laines} &7laine(s) repoussée(s)"
   temps: "&8 • &a{moyenne} ms &7de calcul par tick actif en moyenne, &a{pire} ms &7au pire tick &8({ticks} ticks actifs)"
+  recherche: "&8 • &a{moyenne} ms &7de recherche des plantes par chunk en moyenne, hors du fil du serveur &8({chunks} chunks)"
   reprise: "&8 • &a{reste} &7chunk(s) de la reprise pas encore revus"
   mondes: "&8 • &7Pousse active dans &a{mondes}"
 

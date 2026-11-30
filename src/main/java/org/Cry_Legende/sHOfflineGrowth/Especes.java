@@ -1,8 +1,12 @@
 package org.Cry_Legende.sHOfflineGrowth;
 
 import org.bukkit.Material;
+import org.bukkit.Tag;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.Ageable;
+import org.bukkit.block.data.type.Sapling;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
@@ -12,6 +16,10 @@ import java.util.Map;
  * config.yml qui le règle (sa clé) : le corps d'une liane, une tige accrochée à son fruit ou une pousse de bambou
  * comptent pour leur plante. Seule la « tête » (le bloc à partir duquel la plante pousse) reçoit la pousse ; les autres
  * blocs disent seulement qu'un chunk contient des plantes à suivre.
+ * <p>
+ * Les cultures et les pousses d'arbre viennent des listes du jeu (#crops et #saplings) : une nouvelle culture à âge ou
+ * une nouvelle pousse d'une version future se règle dans config.yml sans toucher au code. Les plantes à pousse
+ * particulière (colonnes, bambou, lianes, tiges) sont décrites ici.
  */
 final class Especes {
 
@@ -51,9 +59,15 @@ final class Especes {
     private static final Map<Material, Sorte> CLES = new EnumMap<>(Material.class);
 
     static {
-        for (Material m : new Material[]{Material.WHEAT, Material.CARROTS, Material.POTATOES, Material.BEETROOTS,
-                Material.NETHER_WART, Material.COCOA, Material.SWEET_BERRY_BUSH, Material.TORCHFLOWER_CROP,
-                Material.PITCHER_CROP}) {
+        tige(Material.MELON_STEM, Material.MELON, Material.ATTACHED_MELON_STEM);
+        tige(Material.PUMPKIN_STEM, Material.PUMPKIN, Material.ATTACHED_PUMPKIN_STEM);
+        // Cultures à âge : la liste #crops du jeu (sans les tiges, déjà décrites), plus celles qui n'en font pas partie.
+        for (Material m : Tag.CROPS.getValues()) {
+            if (!TIGES.containsKey(m) && m.createBlockData() instanceof Ageable) {
+                tete(m, Sorte.CULTURE);
+            }
+        }
+        for (Material m : new Material[]{Material.NETHER_WART, Material.COCOA, Material.SWEET_BERRY_BUSH}) {
             tete(m, Sorte.CULTURE);
         }
         tete(Material.SUGAR_CANE, Sorte.COLONNE);
@@ -68,13 +82,11 @@ final class Especes {
         liane(Material.TWISTING_VINES, Material.TWISTING_VINES_PLANT, BlockFace.UP, false);
         liane(Material.CAVE_VINES, Material.CAVE_VINES_PLANT, BlockFace.DOWN, false);
 
-        tige(Material.MELON_STEM, Material.MELON, Material.ATTACHED_MELON_STEM);
-        tige(Material.PUMPKIN_STEM, Material.PUMPKIN, Material.ATTACHED_PUMPKIN_STEM);
-
-        for (Material m : new Material[]{Material.OAK_SAPLING, Material.SPRUCE_SAPLING, Material.BIRCH_SAPLING,
-                Material.JUNGLE_SAPLING, Material.ACACIA_SAPLING, Material.DARK_OAK_SAPLING, Material.CHERRY_SAPLING,
-                Material.PALE_OAK_SAPLING, Material.MANGROVE_PROPAGULE}) {
-            tete(m, Sorte.ARBRE);
+        // Pousses d'arbre : la liste #saplings du jeu, sans les azalées (elles ne poussent qu'à la poudre d'os).
+        for (Material m : Tag.SAPLINGS.getValues()) {
+            if (m.createBlockData() instanceof Sapling) {
+                tete(m, Sorte.ARBRE);
+            }
         }
     }
 
@@ -101,6 +113,18 @@ final class Especes {
     /** L'espèce d'un bloc, ou null si ce n'est pas une plante connue. */
     static Espece de(Material bloc) {
         return PAR_BLOC[bloc.ordinal()];
+    }
+
+    /** Le tableau des espèces dont la plante est réglée dans config.yml, rangé comme {@link #de(Material)}. */
+    static Espece[] actives(Collection<Material> cles) {
+        Espece[] actives = new Espece[PAR_BLOC.length];
+        for (int i = 0; i < PAR_BLOC.length; i++) {
+            Espece e = PAR_BLOC[i];
+            if (e != null && cles.contains(e.cle())) {
+                actives[i] = e;
+            }
+        }
+        return actives;
     }
 
     static Liane liane(Material tete) {

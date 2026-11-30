@@ -65,18 +65,17 @@ final class EcouteChunks implements Listener {
             // Retirée tout de suite : après un arrêt brutal, la même absence ne compte pas deux fois.
             pdc.remove(cles.decharge());
         } else if (!pdc.has(cles.plantes())) {
-            depart = plugin.reprise().prendre(w.getName(), c.getX(), c.getZ());
+            depart = plugin.reprise().prendre(w, c.getX(), c.getZ());
             if (depart != null) {
-                pdc.set(cles.plantes(), PersistentDataType.BYTE, (byte) 1);
+                pdc.set(cles.plantes(), PersistentDataType.BOOLEAN, true);
             }
         }
         if (depart == null) {
             return;
         }
-        Reglages r = plugin.reglages();
         long ecoule = System.currentTimeMillis() - depart;
-        if (ecoule >= r.absenceMs()) {
-            plugin.rattrapage().lancer(c, ecoule, r);
+        if (ecoule >= plugin.reglages().absenceMs()) {
+            plugin.rattrapage().lancer(c, ecoule);
         }
     }
 
@@ -97,19 +96,18 @@ final class EcouteChunks implements Listener {
         }
         PersistentDataContainer pdc = c.getPersistentDataContainer();
         if (marque) {
-            pdc.set(cles.plantes(), PersistentDataType.BYTE, (byte) 1);
+            pdc.set(cles.plantes(), PersistentDataType.BOOLEAN, true);
         }
         if (depart >= 0) {
             pdc.set(cles.decharge(), PersistentDataType.LONG, depart);
-            pdc.set(cles.plantes(), PersistentDataType.BYTE, (byte) 1);
+            pdc.set(cles.plantes(), PersistentDataType.BOOLEAN, true);
         } else if (noterHeure && plugin.mondeActif(w) && pdc.has(cles.plantes())) {
             pdc.set(cles.decharge(), PersistentDataType.LONG, System.currentTimeMillis());
         }
     }
 
     private void marquer(Block b, Material m) {
-        Especes.Espece e = Especes.de(m);
-        if (e == null || !plugin.reglages().active(e.cle())) {
+        if (plugin.reglages().espece(m) == null) {
             return;
         }
         World w = b.getWorld();

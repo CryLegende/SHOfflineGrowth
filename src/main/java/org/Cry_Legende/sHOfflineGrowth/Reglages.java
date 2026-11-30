@@ -1,6 +1,8 @@
 package org.Cry_Legende.sHOfflineGrowth;
 
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.TreeType;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -19,12 +21,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Réglages lus dans config.yml. Immuables : un rechargement en construit de nouveaux et les remplace d'un coup, les
- * fils de monde voient l'ancienne ou la nouvelle version, jamais un mélange.
+ * Réglages lus dans config.yml (une clé absente du fichier du serveur prend la valeur du config.yml du jar).
+ * Immuables : un rechargement en construit de nouveaux et les remplace d'un coup, les fils de monde voient l'ancienne
+ * ou la nouvelle version, jamais un mélange.
  *
- * @param mondes       noms des mondes actifs, en minuscules
- * @param minutes      durée de pousse complète de chaque plante active (les plantes à -1 sont absentes)
- * @param bebes        durée pour qu'un bébé devienne adulte, par entité (les entités à -1 sont absentes)
+ * @param mondes   noms des mondes actifs, en minuscules
+ * @param minutes  durée de pousse complète de chaque plante active (les plantes à -1 sont absentes)
+ * @param actives  par bloc (rang du matériau) : son espèce si sa plante est active, sinon null
+ * @param bebes    durée pour qu'un bébé devienne adulte, par entité (les entités à -1 sont absentes)
  */
 record Reglages(
         Set<String> mondes,
@@ -33,6 +37,7 @@ record Reglages(
         boolean physique,
         boolean evenements,
         Map<Material, Integer> minutes,
+        Especes.Espece[] actives,
         int hauteurColonne,
         int hauteurBambou,
         int fruitPourcentage,
@@ -60,8 +65,9 @@ record Reglages(
         return m == null ? AUCUNE : m;
     }
 
-    boolean active(Material cle) {
-        return minutes.containsKey(cle);
+    /** L'espèce du bloc si c'est une plante active, sinon null : une seule lecture de tableau par bloc parcouru. */
+    Especes.Espece espece(Material bloc) {
+        return actives[bloc.ordinal()];
     }
 
     int bebe(EntityType type) {
@@ -78,14 +84,14 @@ record Reglages(
             mondes.add(m.toLowerCase(Locale.ROOT));
         }
 
-        long absence = Math.max(0, config.getLong("rattrapage.absence-minimum-secondes", 10)) * 1000L;
-        double tick = config.getDouble("rattrapage.temps-par-tick-ms", 2);
+        long absence = Math.max(0, config.getLong("rattrapage.absence-minimum-secondes")) * 1000L;
+        double tick = config.getDouble("rattrapage.temps-par-tick-ms");
         if (tick < 0.1) {
             avert.add("rattrapage.temps-par-tick-ms trop petit (" + tick + "), 0.1 ms utilisé");
             tick = 0.1;
         }
-        boolean physique = config.getBoolean("rattrapage.physique", true);
-        boolean evenements = config.getBoolean("rattrapage.evenements", true);
+        boolean physique = config.getBoolean("rattrapage.physique");
+        boolean evenements = config.getBoolean("rattrapage.evenements");
 
         Map<Material, Integer> minutes = new EnumMap<>(Material.class);
         ConfigurationSection plantes = config.getConfigurationSection("plantes");
@@ -106,23 +112,24 @@ record Reglages(
                 }
             }
         }
+        Especes.Espece[] actives = Especes.actives(minutes.keySet());
 
-        int colonne = config.getInt("colonnes.hauteur-max", 3);
+        int colonne = config.getInt("colonnes.hauteur-max");
         if (colonne < 2) {
             avert.add("colonnes.hauteur-max doit valoir au moins 2, 2 utilisé");
             colonne = 2;
         }
-        int bambou = config.getInt("bambou.hauteur-max", 14);
+        int bambou = config.getInt("bambou.hauteur-max");
         if (bambou < 2) {
             avert.add("bambou.hauteur-max doit valoir au moins 2, 2 utilisé");
             bambou = 2;
         }
-        int fruit = Math.max(0, config.getInt("tiges.fruit-pourcentage", 25));
+        int fruit = Math.max(0, config.getInt("tiges.fruit-pourcentage"));
         Set<Material> sols = EnumSet.noneOf(Material.class);
         for (String s : config.getStringList("tiges.sols-fruit")) {
             Material m = Material.matchMaterial(s);
             if (m == null || !m.isBlock()) {
-                avert.add("tiges.sols-fruit : " + s + " n'est pas un bloc");
+                avert.add("tiges.sols-fruit, " + s + " n'est pas un bloc");
             } else {
                 sols.add(m);
             }
@@ -160,11 +167,11 @@ record Reglages(
                 }
             }
         }
-        int reproduction = config.getInt("animaux.reproduction-minutes", 5);
-        int laine = config.getInt("animaux.laine-minutes", 10);
+        int reproduction = config.getInt("animaux.reproduction-minutes");
+        int laine = config.getInt("animaux.laine-minutes");
 
         return new Reglages(Collections.unmodifiableSet(mondes), absence, (long) (tick * 1_000_000L), physique,
-                evenements, Collections.unmodifiableMap(minutes), colonne, bambou, fruit,
+                evenements, Collections.unmodifiableMap(minutes), actives, colonne, bambou, fruit,
                 Collections.unmodifiableSet(sols), Collections.unmodifiableMap(arbres),
                 Collections.unmodifiableMap(bebes), reproduction, laine, List.copyOf(avert));
     }
@@ -176,16 +183,16 @@ record Reglages(
         try {
             return TreeType.valueOf(nom.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            avert.add(chemin + " : " + nom + " n'est pas un type d'arbre");
+            avert.add(chemin + ", " + nom + " n'est pas un type d'arbre");
             return null;
         }
     }
 
+    /** Une entité du registre du jeu (« COW », « cow » ou « minecraft:cow ») qui a un âge de bébé. */
     private static EntityType entite(String nom) {
-        EntityType t;
-        try {
-            t = EntityType.valueOf(nom.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
+        NamespacedKey cle = NamespacedKey.fromString(nom.trim().toLowerCase(Locale.ROOT));
+        EntityType t = cle == null ? null : Registry.ENTITY_TYPE.get(cle);
+        if (t == null) {
             return null;
         }
         Class<?> c = t.getEntityClass();
