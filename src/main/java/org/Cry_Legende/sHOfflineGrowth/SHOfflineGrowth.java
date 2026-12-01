@@ -3,15 +3,13 @@ package org.Cry_Legende.sHOfflineGrowth;
 import org.bukkit.Chunk;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -33,10 +31,6 @@ public final class SHOfflineGrowth extends JavaPlugin {
     @Override
     public void onEnable() {
         declarerPermissions();
-        saveDefaultConfig();
-        if (!new File(getDataFolder(), "messages.yml").exists()) {
-            saveResource("messages.yml", false);
-        }
         try {
             charger();
         } catch (IllegalArgumentException e) {
@@ -140,14 +134,13 @@ public final class SHOfflineGrowth extends JavaPlugin {
     }
 
     /**
-     * Relit config.yml et messages.yml ; un fichier illisible lève une erreur et ne change rien. Les fichiers du jar
-     * servent de valeurs par défaut : un réglage absent du fichier du serveur garde la valeur d'origine.
+     * Relit config.yml et messages.yml ; un fichier illisible lève une erreur et ne change rien. Les options nouvelles
+     * du jar sont ajoutées aux fichiers du serveur (jamais les entrées d'exemple des listes de plantes, d'arbres et
+     * d'animaux), et les fichiers du jar servent de valeurs par défaut.
      */
     Reglages charger() {
-        YamlConfiguration config = lire("config.yml");
-        config.setDefaults(defauts("config.yml"));
+        YamlConfiguration config = lire("config.yml", "plantes", "arbres", "animaux.bebes");
         YamlConfiguration messages = lire("messages.yml");
-        messages.setDefaults(defauts("messages.yml"));
         Reglages nouveaux = Reglages.lire(config);
         for (String avertissement : nouveaux.avertissements()) {
             getLogger().warning("config.yml, " + avertissement + ".");
@@ -158,21 +151,14 @@ public final class SHOfflineGrowth extends JavaPlugin {
         return nouveaux;
     }
 
-    private YamlConfiguration lire(String nom) {
-        YamlConfiguration fichier = new YamlConfiguration();
+    private YamlConfiguration lire(String nom, String... contenus) {
         try {
-            fichier.load(new File(getDataFolder(), nom));
+            return FichierConfig.charger(this, nom, contenus);
+        } catch (InvalidConfigurationException e) {
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            throw new IllegalArgumentException(nom + " illisible, " + cause.getMessage());
         } catch (Exception e) {
             throw new IllegalArgumentException(nom + " illisible, " + e.getMessage());
-        }
-        return fichier;
-    }
-
-    private YamlConfiguration defauts(String nom) {
-        try (Reader r = new InputStreamReader(Objects.requireNonNull(getResource(nom)), StandardCharsets.UTF_8)) {
-            return YamlConfiguration.loadConfiguration(r);
-        } catch (Exception e) {
-            return new YamlConfiguration();
         }
     }
 

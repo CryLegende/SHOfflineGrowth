@@ -1,8 +1,8 @@
 package org.Cry_Legende.sHOfflineGrowth;
 
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.TreeType;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -190,8 +190,8 @@ record Reglages(
 
     /** Une entité du registre du jeu (« COW », « cow » ou « minecraft:cow ») qui a un âge de bébé. */
     private static EntityType entite(String nom) {
-        NamespacedKey cle = NamespacedKey.fromString(nom.trim().toLowerCase(Locale.ROOT));
-        EntityType t = cle == null ? null : Registry.ENTITY_TYPE.get(cle);
+        EntityType t = NomsJeu.chercher(RegistryAccess.registryAccess().getRegistry(RegistryKey.ENTITY_TYPE), nom,
+                null, null, "créature");
         if (t == null) {
             return null;
         }
